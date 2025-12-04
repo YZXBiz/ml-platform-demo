@@ -1,0 +1,72 @@
+groups:
+  - name: ml-platform-alerts
+    rules:
+      # High prediction latency
+      - alert: HighPredictionLatency
+        expr: histogram_quantile(0.95, rate(model_prediction_latency_seconds_bucket[5m])) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High prediction latency detected"
+          description: "95th percentile prediction latency is {{ $value | humanizeDuration }} (threshold: 100ms)"
+
+      # Very high prediction latency
+      - alert: CriticalPredictionLatency
+        expr: histogram_quantile(0.99, rate(model_prediction_latency_seconds_bucket[5m])) > 0.5
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Critical prediction latency"
+          description: "99th percentile prediction latency is {{ $value | humanizeDuration }} (threshold: 500ms)"
+
+      # Data drift detected
+      - alert: DataDriftDetected
+        expr: model_psi_score > 0.2
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Data drift detected"
+          description: "PSI score for {{ $labels.feature }} is {{ $value }} (threshold: 0.2)"
+
+      # Severe data drift
+      - alert: SevereDataDrift
+        expr: model_psi_score > 0.5
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Severe data drift - consider model retraining"
+          description: "PSI score for {{ $labels.feature }} is {{ $value }} (threshold: 0.5)"
+
+      # High fraud prediction rate
+      - alert: HighFraudRate
+        expr: rate(model_predictions_total{prediction="fraud"}[10m]) / rate(model_predictions_total[10m]) > 0.2
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Unusually high fraud prediction rate"
+          description: "Fraud rate is {{ $value | humanizePercentage }} over the last 10 minutes"
+
+      # Service down
+      - alert: ServiceDown
+        expr: up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Service {{ $labels.job }} is down"
+          description: "{{ $labels.instance }} has been down for more than 1 minute"
+
+      # High error rate
+      - alert: HighErrorRate
+        expr: rate(http_requests_total{status=~"5.."}[5m]) / rate(http_requests_total[5m]) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High error rate detected"
+          description: "Error rate is {{ $value | humanizePercentage }}"
